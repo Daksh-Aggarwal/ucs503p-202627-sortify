@@ -828,89 +828,132 @@ export default function AssistantScreen() {
                                   RAG Pipeline Traces
                                 </Txt>
                               </Row>
-                              <View
-                                style={{
-                                  backgroundColor: '#F8F9F4',
-                                  borderRadius: 6,
-                                  padding: 10,
-                                  borderWidth: 1,
-                                  borderColor: '#EDF0E8',
-                                  gap: 5,
-                                }}
-                              >
-                                <Row
-                                  style={{
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
-                                    gap: 4,
-                                  }}
-                                >
-                                  <Txt size={11} color={C.muted}>
-                                    Model:
-                                  </Txt>
-                                  <Txt size={11} weight="600" color={C.ink}>
-                                    {m.ragTraces.model || 'Qwen/Qwen2.5-1.5B-Instruct'}
-                                  </Txt>
-                                </Row>
-                                <Row
-                                  style={{
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
-                                    gap: 4,
-                                  }}
-                                >
-                                  <Txt size={11} color={C.muted}>
-                                    Retrieval latency:
-                                  </Txt>
-                                  <Txt size={11} color={C.ink}>
-                                    {m.ragTraces.retrieval_ms ?? 12} ms
-                                  </Txt>
-                                </Row>
-                                <Row
-                                  style={{
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
-                                    gap: 4,
-                                  }}
-                                >
-                                  <Txt size={11} color={C.muted}>
-                                    Generation latency:
-                                  </Txt>
-                                  <Txt size={11} color={C.ink}>
-                                    {m.ragTraces.generation_ms ?? 45} ms
-                                  </Txt>
-                                </Row>
-                                <Row
-                                  style={{
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
-                                    gap: 4,
-                                  }}
-                                >
-                                  <Txt size={11} color={C.muted}>
-                                    Total pipeline latency:
-                                  </Txt>
-                                  <Txt size={11} weight="600" color={C.ink}>
-                                    {m.ragTraces.total_ms ?? 57} ms
-                                  </Txt>
-                                </Row>
-                                {!!m.ragTraces.trace_id && (
-                                  <Row
+                              {(() => {
+                                const genStep = m.ragTraces?.pipeline_steps?.find(
+                                  (s) => s.step === 'qwen_generation',
+                                );
+                                const rawMode = String(
+                                  (genStep?.details as Record<string, unknown> | undefined)?.mode || '',
+                                );
+                                const isNeural =
+                                  rawMode === 'neural_llm' ||
+                                  (m.ragTraces?.model?.includes('Neural Generation') ?? false);
+                                const isServerFallback = rawMode === 'grounded_rule_fallback';
+                                const isServerGrounded = rawMode === 'grounded_rule_engine';
+                                const engineBadge = isNeural
+                                  ? { label: 'Neural LLM (Live Generative AI)', color: '#1B5E3F', bg: '#EAF5EA' }
+                                  : isServerFallback
+                                    ? { label: 'Server Fallback (Rule Engine)', color: '#B45309', bg: '#FEF3C7' }
+                                    : isServerGrounded
+                                      ? { label: 'Server Grounded Engine (rag.txt)', color: '#1D4ED8', bg: '#EFF6FF' }
+                                      : { label: 'On-Device Fallback (Offline Mode)', color: '#4B5563', bg: '#F3F4F6' };
+
+                                return (
+                                  <View
                                     style={{
-                                      justifyContent: 'space-between',
-                                      flexWrap: 'wrap',
-                                      gap: 4,
+                                      backgroundColor: '#F8F9F4',
+                                      borderRadius: 6,
+                                      padding: 10,
+                                      borderWidth: 1,
+                                      borderColor: '#EDF0E8',
+                                      gap: 6,
                                     }}
                                   >
-                                    <Txt size={10} color={C.muted}>
-                                      Trace ID:
-                                    </Txt>
-                                    <Txt size={10} color={C.muted}>
-                                      {m.ragTraces.trace_id}
-                                    </Txt>
-                                  </Row>
-                                )}
-                              </View>
+                                    <Row
+                                      style={{
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: 4,
+                                        paddingBottom: 6,
+                                        borderBottomWidth: 1,
+                                        borderColor: '#EDF0E8',
+                                      }}
+                                    >
+                                      <Txt size={11} color={C.muted}>
+                                        Engine Source:
+                                      </Txt>
+                                      <Badge
+                                        text={engineBadge.label}
+                                        color={engineBadge.color}
+                                        background={engineBadge.bg}
+                                      />
+                                    </Row>
+                                    <Row
+                                      style={{
+                                        justifyContent: 'space-between',
+                                        flexWrap: 'wrap',
+                                        gap: 4,
+                                      }}
+                                    >
+                                      <Txt size={11} color={C.muted}>
+                                        Model:
+                                      </Txt>
+                                      <Txt size={11} weight="600" color={C.ink}>
+                                        {m.ragTraces.model || 'Qwen/Qwen2.5-1.5B-Instruct'}
+                                      </Txt>
+                                    </Row>
+                                    <Row
+                                      style={{
+                                        justifyContent: 'space-between',
+                                        flexWrap: 'wrap',
+                                        gap: 4,
+                                      }}
+                                    >
+                                      <Txt size={11} color={C.muted}>
+                                        Retrieval latency:
+                                      </Txt>
+                                      <Txt size={11} color={C.ink}>
+                                        {m.ragTraces.retrieval_ms ?? 12} ms
+                                      </Txt>
+                                    </Row>
+                                    <Row
+                                      style={{
+                                        justifyContent: 'space-between',
+                                        flexWrap: 'wrap',
+                                        gap: 4,
+                                      }}
+                                    >
+                                      <Txt size={11} color={C.muted}>
+                                        Generation latency:
+                                      </Txt>
+                                      <Txt size={11} color={C.ink}>
+                                        {m.ragTraces.generation_ms ?? 45} ms
+                                      </Txt>
+                                    </Row>
+                                    <Row
+                                      style={{
+                                        justifyContent: 'space-between',
+                                        flexWrap: 'wrap',
+                                        gap: 4,
+                                      }}
+                                    >
+                                      <Txt size={11} color={C.muted}>
+                                        Total pipeline latency:
+                                      </Txt>
+                                      <Txt size={11} weight="600" color={C.ink}>
+                                        {m.ragTraces.total_ms ?? 57} ms
+                                      </Txt>
+                                    </Row>
+                                    {!!m.ragTraces.trace_id && (
+                                      <Row
+                                        style={{
+                                          justifyContent: 'space-between',
+                                          flexWrap: 'wrap',
+                                          gap: 4,
+                                        }}
+                                      >
+                                        <Txt size={10} color={C.muted}>
+                                          Trace ID:
+                                        </Txt>
+                                        <Txt size={10} color={C.muted}>
+                                          {m.ragTraces.trace_id}
+                                        </Txt>
+                                      </Row>
+                                    )}
+                                  </View>
+                                );
+                              })()}
                             </>
                           )}
                         </View>

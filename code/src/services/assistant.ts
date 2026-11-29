@@ -816,7 +816,7 @@ function generateQwenRagResponse(
       pipeline_steps: [
         { step: 'retrieval', status: 'completed', duration_ms: retrievalMs, details: { rag_file: 'rag.txt', matches: 0 } },
         { step: 'context_injection', status: 'completed', duration_ms: 1 },
-        { step: 'qwen_generation', status: 'completed', duration_ms: genMs, details: { model: modelLabel } },
+        { step: 'qwen_generation', status: 'completed', duration_ms: genMs, details: { model: modelLabel, mode: 'client_offline_engine' } },
       ],
       system_prompt: `You are Sortify waste sorting assistant powered by model ${modelLabel}.`,
     };
@@ -913,7 +913,7 @@ function generateQwenRagResponse(
         step: 'qwen_generation',
         status: 'completed',
         duration_ms: genMs,
-        details: { model: modelLabel },
+        details: { model: modelLabel, mode: 'client_offline_engine' },
       },
     ],
     system_prompt: `You are Sortify waste sorting assistant powered by ${modelLabel}. Ground replies strictly in rag.txt.`,
@@ -975,7 +975,7 @@ function buildResponse(
         step: 'qwen_generation',
         status: 'completed',
         duration_ms: genMs,
-        details: { model: modelLabel },
+        details: { model: modelLabel, mode: 'client_offline_engine' },
       },
     ],
     system_prompt: `You are Sortify waste sorting assistant powered by ${modelLabel}. Ground replies strictly in rag.txt.`,
@@ -996,7 +996,7 @@ export async function askAssistant(
   // Attempt to call the FastAPI backend RAG endpoint if running
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     const response = await fetch(`${apiUrl}/v1/assistant/chat`, {
       method: 'POST',
