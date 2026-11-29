@@ -13,6 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+# Automatically load environment variables from server/.env
+try:
+    from dotenv import load_dotenv
+
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if env_path.is_file():
+        load_dotenv(dotenv_path=env_path, override=True)
+except ImportError:
+    pass
+
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
@@ -462,10 +472,34 @@ async def assistant_chat(request: Request) -> dict[str, Any]:
 
 @app.get("/v1/assistant/rag-info")
 def rag_info() -> dict[str, Any]:
-    from app.rag import rag_engine
+    import urllib.request
+    from app.rag import rag_engine, QWEN_API_BASE, QWEN_MODEL_NAME
+
+    api_base = os.getenv("QWEN_API_BASE", QWEN_API_BASE).rstrip("/")
+    model_name = os.getenv("QWEN_MODEL_NAME", QWEN_MODEL_NAME)
+    llm_reachable = False
+
+    if api_base:
+        try:
+            models_url = f"{api_base}/models" if api_base.endswith("/v1") else f"{api_base}/v1/models"
+            req = urllib.request.Request(models_url, method="GET")
+            with urllib.request.urlopen(req, timeout=0.5) as resp:
+                llm_reachable = resp.status == 200
+        except Exception:
+            llm_reachable = False
+
+    if not api_base:
+        mode = "deterministic_grounded_engine"
+    elif llm_reachable:
+        mode = "neural_llm"
+    else:
+        mode = "grounded_rule_fallback"
 
     return {
         "rag_file": str(rag_engine.rag_file_path.name) if rag_engine.rag_file_path else None,
         "chunks_count": len(rag_engine.chunks),
-        "model": "Qwen/Qwen2.5-1.5B-Instruct",
+        "model": model_name,
+        "llm_api_base": api_base or None,
+        "llm_reachable": llm_reachable,
+        "generation_mode": mode,
     }

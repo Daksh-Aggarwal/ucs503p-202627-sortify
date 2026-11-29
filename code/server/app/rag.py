@@ -11,6 +11,16 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+# Automatically load environment variables from server/.env
+try:
+    from dotenv import load_dotenv
+
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if env_path.is_file():
+        load_dotenv(dotenv_path=env_path, override=True)
+except ImportError:
+    pass
+
 # Default model is Qwen 2.5 1.5B Instruct for high-quality instruction following
 DEFAULT_QWEN_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 QWEN_MODEL_NAME = os.getenv("QWEN_MODEL_NAME", DEFAULT_QWEN_MODEL)
@@ -35,6 +45,22 @@ EMOJI_PATTERN = re.compile(
 def remove_emojis(text: str) -> str:
     """Strip emojis from text to enforce zero-emoji output rule."""
     return EMOJI_PATTERN.sub("", text).strip()
+
+
+def clean_llm_output(text: str) -> str:
+    """Strip emojis, drop stray empty bullet lines, and normalize bullet markers."""
+    cleaned_lines: list[str] = []
+    for raw_line in remove_emojis(text).splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        # Drop stray bullet-only lines such as "•", "• •", "-", "*"
+        if re.fullmatch(r"[•\-\*\s]+", line):
+            continue
+        if line.startswith(("- ", "* ")):
+            line = "• " + line[2:].strip()
+        cleaned_lines.append(line)
+    return "\n\n".join(cleaned_lines)
 
 
 @dataclass
@@ -327,7 +353,7 @@ class RagEngine:
         target_api_base = (api_base or QWEN_API_BASE).rstrip("/")
         if not target_api_base:
             return None
-        target_model = model_name or QWEN_MODEL_NAME
+        target_model = model_name if (model_name and model_name != DEFAULT_QWEN_MODEL) else QWEN_MODEL_NAME
         try:
             import json
             import urllib.request
@@ -346,20 +372,24 @@ class RagEngine:
                 "max_tokens": 512,
             }
 
-            endpoint = (
-                target_api_base
-                if target_api_base.endswith("/chat/completions")
-                else f"{target_api_base}/chat/completions"
-            )
+            if not target_api_base.endswith("/chat/completions"):
+                if target_api_base.endswith("/v1"):
+                    endpoint = f"{target_api_base}/chat/completions"
+                else:
+                    endpoint = f"{target_api_base}/v1/chat/completions"
+            else:
+                endpoint = target_api_base
+
             req = urllib.request.Request(
                 endpoint,
                 data=json.dumps(payload).encode("utf-8"),
                 headers=headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-                return data["choices"][0]["message"]["content"].strip()
+                content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                return content.strip() if content else None
         except Exception:
             return None
 
@@ -625,13 +655,13 @@ class RagEngine:
         model_name = custom_model or QWEN_MODEL_NAME
         system_prompt = (
             f"You are Sortify's waste sorting assistant powered by {model_name}.\n"
-            f"Answer the user query accurately, flexibly, and concisely using the provided context from rag.txt.\n"
+            f"Answer the user query accurately, helpfully, and concisely using ONLY the provided context from rag.txt.\n"
             f"Strict output constraints:\n"
-            f"- Make your response bullet-point based by default (e.g. • Step), UNLESS the user explicitly requests prose, a paragraph, or no bullets.\n"
+            f"- Provide a complete answer (2-4 bullet points starting with '• ' by default, including any relevant safety cautions), UNLESS the user explicitly requests prose or a paragraph.\n"
             f"- Answer the specific question directly rather than reciting the entire document entry verbatim.\n"
             f"- Use plain text labels like 'Caution:' or 'Note:' without emoji icons.\n"
-            f"- Absolutely NO emojis anywhere in the response (zero emojis, no unicode warning or recycle symbols).\n"
-            f"- If the answer is not in the context, provide helpful guidance pointing to the waste guide."
+            f"- Absolutely NO emojis anywhere in the response and NO empty bullet lines.\n"
+            f"- Do not invent chemical or medical facts not present in the context; if the context does not cover it, say so clearly."
         )
         model_used = f"{model_name} (RAG Knowledge Engine)"
 
@@ -700,16 +730,47 @@ class RagEngine:
             },
         })
 
-        # 3. Model Generation
+        # 3. Model Generation (Try Neural LLM first, fall back to Grounded Rule Extractor)
         gen_start = time.perf_counter()
-        reply = remove_emojis(self._generate_grounded_response(query, [c for c, _ in retrieved]))
+        generation_mode = "grounded_rule_engine"
+        llm_reply: str | None = None
+
+        target_api_base = (custom_api_url or QWEN_API_BASE).rstrip("/")
+        if target_api_base and retrieved:
+            llm_prompt = (
+                f"Context from Sortify waste disposal guide (rag.txt):\n"
+                f"{context_text}\n\n"
+                f"User Question: {query}\n\n"
+                f"Answer the question directly based on the context above according to your system instructions."
+            )
+            llm_reply = self._call_qwen_external_api(
+                prompt=llm_prompt,
+                system_prompt=system_prompt,
+                api_base=target_api_base,
+                model_name=custom_model,
+            )
+
+        cleaned_llm = clean_llm_output(llm_reply) if (llm_reply and llm_reply.strip()) else ""
+        if cleaned_llm:
+            reply = cleaned_llm
+            generation_mode = "neural_llm"
+            effective_model = custom_model if (custom_model and custom_model != DEFAULT_QWEN_MODEL) else QWEN_MODEL_NAME
+            model_used = f"{effective_model} (Neural Generation via {target_api_base})"
+        else:
+            reply = remove_emojis(self._generate_grounded_response(query, [c for c, _ in retrieved]))
+            if target_api_base:
+                generation_mode = "grounded_rule_fallback"
 
         generation_ms = (time.perf_counter() - gen_start) * 1000.0
         pipeline_steps.append({
             "step": "qwen_generation",
             "status": "completed",
             "duration_ms": round(generation_ms, 2),
-            "details": {"model": model_used},
+            "details": {
+                "model": model_used,
+                "mode": generation_mode,
+                "llm_endpoint": target_api_base or "none (local deterministic engine)",
+            },
         })
 
         total_ms = (time.perf_counter() - overall_start) * 1000.0
