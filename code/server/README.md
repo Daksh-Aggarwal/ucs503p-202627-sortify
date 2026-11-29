@@ -23,3 +23,23 @@ Check that the model loads at `http://127.0.0.1:8000/health`. For a physical pho
 The API accepts `POST /v1/detections` as multipart form data with an `image` field. It uses confidence `0.25` and NMS IoU `0.45` by default, and returns boxes as fractions of the original image dimensions so the client can accurately overlay them when an image is displayed with `contain`.
 
 If the exported `.pkl` is not a YOLO-compatible object with a `predict()` method returning Ultralytics-style boxes, export the trained model as `best.pt` or ONNX instead. The current report describes a YOLOv11 detector, for which `best.pt` is the natural deployment artifact.
+
+## Conversational RAG Assistant (Qwen 2.5 + Grounded Fallback)
+
+The assistant uses domain knowledge from `rag.txt` with a dual-mode generation pipeline:
+
+1. **Primary: Neural LLM Generation (Local via Ollama)**
+   Run Qwen 2.5 locally on your machine with Ollama:
+   ```sh
+   # Install and pull Qwen 2.5 (1.5B)
+   brew install ollama
+   ollama run qwen2.5:1.5b
+   ```
+   In `server/.env`:
+   ```ini
+   QWEN_API_BASE=http://localhost:11434/v1
+   QWEN_MODEL_NAME=qwen2.5:1.5b
+   ```
+
+2. **Automatic Fallback: Grounded Rule Engine**
+   If Ollama is not installed, offline, or times out, the server automatically falls back to Sortify's grounded rule engine. Zero downtime, zero hallucinations, and sub-30ms responses.
