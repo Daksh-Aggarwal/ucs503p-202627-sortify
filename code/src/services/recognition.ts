@@ -165,6 +165,7 @@ export async function fetchAvailableModels(): Promise<ModelOption[]> {
     { id: 'yolo11s_8cls_real_organic.pt', name: 'YOLOv11s (8 Classes - Real Organic Augmentation)' },
     { id: 'yolo11s_8cls_v1_streamlined_old_dataset.pt', name: 'YOLOv11s (8 Classes - Old 8-Class Streamlined Dataset)' },
     { id: 'yolo11s_10cls_legacy_old_dataset.pt', name: 'YOLOv11s (10 Classes - Old 10-Class Legacy Dataset)' },
+    { id: 'gemini', name: 'Super Secret Model' },
   ];
 }
 

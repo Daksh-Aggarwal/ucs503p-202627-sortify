@@ -50,6 +50,7 @@ export default function ScanScreen() {
       id: 'yolo11s_10cls_legacy_old_dataset.pt',
       name: 'YOLOv11s (10 Classes - Old 10-Class Legacy Dataset)',
     },
+    { id: 'gemini', name: 'Super Secret Model' },
   ]);
   const [selectedModel, setSelectedModel] = useState<string>('best.pt');
 
