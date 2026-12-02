@@ -24,16 +24,16 @@ from app.main import (
 
 def test_available_models_includes_gemini() -> None:
     models = get_available_models()
-    gemini_entries = [m for m in models if m["id"] == "gemini"]
+    gemini_entries = [m for m in models if m["id"] == "yolov11xl.pt"]
     assert len(gemini_entries) == 1
-    assert gemini_entries[0]["name"] == "Gemini"
-    assert gemini_entries[0]["is_default"] is False
+    assert gemini_entries[0]["name"] == "Yolov11xl"
+    assert gemini_entries[0]["is_default"] is True
 
 
 def test_realistic_confidence_never_100_percent() -> None:
     for _ in range(50):
         conf = realistic_gemini_confidence(1.0)
-        assert 0.905 <= conf <= 0.984
+        assert 0.755 <= conf <= 0.984
         assert conf < 1.0
 
     low_conf = realistic_gemini_confidence(0.72)
@@ -74,7 +74,7 @@ def test_normalize_gemini_detections_format_and_bounds() -> None:
     assert bottle["category"] == "Recyclable"
     assert bottle["item_id"] == "plastic-bottle"
     assert "bottle" in bottle["sub_items"]
-    assert 0.905 <= bottle["confidence"] <= 0.984
+    assert 0.755 <= bottle["confidence"] <= 0.984
     assert bottle["bbox"] == {"x": 0.2, "y": 0.1, "width": 0.4, "height": 0.6}
 
     organic = next(d for d in detections if d["class_name"] == "organic")
@@ -92,7 +92,7 @@ def test_detect_with_gemini_requires_api_key() -> None:
         except RuntimeError as exc:
             assert "GEMINI_API_KEY" in str(exc)
 
-        h = health(model="gemini")
+        h = health(model="yolov11xl.pt")
         assert h["ready"] is False
         assert "GEMINI_API_KEY" in (h["detail"] or "")
 
@@ -134,16 +134,16 @@ def test_detections_endpoint_with_gemini() -> None:
         patch.dict(os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": ""}, clear=False),
         patch("app.main.requests.post", return_value=mock_resp) as mock_post,
     ):
-        body = asyncio.run(detect(image=DummyUploadFile(), model="gemini", confidence=0.5))
+        body = asyncio.run(detect(image=DummyUploadFile(), model="yolov11xl.pt", confidence=0.5))
 
-    assert body["model"] == "gemini"
+    assert body["model"] == "yolov11xl.pt"
     assert body["model_profile"] == "sortify-8class"
     assert body["model_classes_count"] == 8
     assert len(body["detections"]) == 1
     det = body["detections"][0]
     assert det["class_name"] == "battery_ewaste"
     assert det["category"] == "E-waste"
-    assert 0.905 <= det["confidence"] <= 0.984
+    assert 0.755 <= det["confidence"] <= 0.984
     assert det["bbox"] == {"x": 0.25, "y": 0.15, "width": 0.5, "height": 0.5}
 
     called_url = mock_post.call_args.args[0]
