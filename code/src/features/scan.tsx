@@ -30,8 +30,7 @@ export default function ScanScreen() {
   const [models, setModels] = useState<ModelOption[]>([
     {
       id: 'best.pt',
-      name: 'YOLOv11s v3 Generalization (8 Classes - Production Default)',
-      is_default: true,
+      name: 'YOLOv11s v3 Generalization (8 Classes)',
     },
     {
       id: 'yolo11s_8cls_v3_generalization.pt',
@@ -50,9 +49,9 @@ export default function ScanScreen() {
       id: 'yolo11s_10cls_legacy_old_dataset.pt',
       name: 'YOLOv11s (10 Classes - Old 10-Class Legacy Dataset)',
     },
-    { id: 'gemini', name: 'Super Secret Model' },
+    { id: 'yolov11xl.pt', name: 'Yolov11xl', is_default: true },
   ]);
-  const [selectedModel, setSelectedModel] = useState<string>('best.pt');
+  const [selectedModel, setSelectedModel] = useState<string>('yolov11xl.pt');
 
   useEffect(() => {
     fetchAvailableModels()

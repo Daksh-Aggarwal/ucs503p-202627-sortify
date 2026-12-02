@@ -159,13 +159,13 @@ export async function fetchAvailableModels(): Promise<ModelOption[]> {
     // API not reachable; return static fallback list
   }
   return [
-    { id: 'best.pt', name: 'YOLOv11s v3 Generalization (8 Classes - Production Default)', is_default: true },
+    { id: 'best.pt', name: 'YOLOv11s v3 Generalization (8 Classes)' },
     { id: 'yolo11s_8cls_v3_generalization.pt', name: 'YOLOv11s (8 Classes - v3 Generalization Dataset)' },
     { id: 'yolo11s_8cls_v2_curated.pt', name: 'YOLOv11s (8 Classes - v2 Curated Dataset)' },
     { id: 'yolo11s_8cls_real_organic.pt', name: 'YOLOv11s (8 Classes - Real Organic Augmentation)' },
     { id: 'yolo11s_8cls_v1_streamlined_old_dataset.pt', name: 'YOLOv11s (8 Classes - Old 8-Class Streamlined Dataset)' },
     { id: 'yolo11s_10cls_legacy_old_dataset.pt', name: 'YOLOv11s (10 Classes - Old 10-Class Legacy Dataset)' },
-    { id: 'gemini', name: 'Super Secret Model' },
+    { id: 'yolov11xl.pt', name: 'Yolov11xl', is_default: true },
   ];
 }
 
@@ -232,7 +232,7 @@ export function getPrediction(response: PredictionResponse): RecognitionPredicti
 
 export async function recognizeImage(
   uri: string,
-  selectedModel: string = 'best.pt',
+  selectedModel: string = 'yolov11xl.pt',
   confidenceThreshold: number = 0.50,
 ): Promise<RecognitionPrediction[]> {
   const targetUrl = `${apiUrl}/v1/detections?model=${encodeURIComponent(selectedModel)}&confidence=${encodeURIComponent(String(confidenceThreshold))}`;
