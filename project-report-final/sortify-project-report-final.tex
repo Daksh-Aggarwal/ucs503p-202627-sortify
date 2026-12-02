@@ -1,0 +1,385 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[top=0.85in,bottom=0.85in,left=0.9in,right=0.9in]{geometry}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{titlesec}
+\titleclass{\chapter}{straight}
+\titleformat{\chapter}[hang]{\normalfont\Large\bfseries}{\thechapter.}{0.65em}{}
+\titlespacing*{\chapter}{0pt}{20pt}{12pt}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{pdfpages}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\raggedbottom
+\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\floatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+
+\titlespacing*{\section}{0pt}{13pt}{6pt}
+\emergencystretch=3em
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.18}
+
+% Compatible title-page commands retained from the prototype-stage template.
+\newcommand{\TitlePageHeader}[1]{\def\ReportHeader{#1}}
+\newcommand{\ProjectTitle}[1]{\def\ReportProjectTitle{#1}}
+\newcommand{\ProjectSubTitle}[1]{\def\ReportProjectSubTitle{#1}}
+\newcommand{\TitlePageSubText}[1]{\def\ReportSubText{#1}}
+\newcommand{\AdvisorName}[1]{\def\ReportAdvisorName{#1}}
+\newcommand{\TitlePageFooterText}[1]{\def\ReportFooterText{#1}}
+\makeatletter
+\renewcommand{\maketitle}{%
+  \begin{titlepage}\centering
+    \vspace*{1.2cm}
+    {\Large\bfseries \ReportHeader\par}
+    \vspace{2.2cm}
+    {\huge\bfseries \ReportProjectTitle\par}
+    \vspace{0.6cm}
+    {\Large \ReportProjectSubTitle\par}
+    \vspace{1.8cm}
+    {\large\ReportSubText\par}
+    \vspace{1.0cm}
+    {\large\bfseries Submitted by\par}
+    \vspace{0.4cm}{\large\@author\par}
+    \vspace{0.8cm}
+    {\large\bfseries Faculty Advisor\par}
+    \vspace{0.2cm}{\large\ReportAdvisorName\par}
+    \vfill{\large\ReportFooterText\par}
+  \end{titlepage}}
+\makeatother
+
+% Missing images are identified in the compiled output, rather than failing build.
+% Place this .tex in the repository root, next to ../docs/ and
+% sortify-final-app-screenshots/ (included in this ZIP).
+\newcommand{\optionalfigure}[2]{%
+  \IfFileExists{#1}{\includegraphics[width=#2\textwidth,height=0.73\textheight,keepaspectratio]{#1}}%
+  {\fbox{\parbox[c][3.0cm][c]{0.85\textwidth}{\centering Diagram asset not found.\\[4pt]\scriptsize\texttt{\detokenize{#1}}}}}%
+}
+\newcommand{\diagram}[5][0.34]{%
+  \begin{figure}[!htbp]\centering
+  \IfFileExists{#2}{\includegraphics[width=#3\textwidth,height=#1\textheight,keepaspectratio]{#2}}{%
+    \fbox{\parbox[c][2.0cm][c]{0.83\textwidth}{\centering Missing diagram:\ \texttt{\detokenize{#2}}}}}%
+  \caption{#4}\label{#5}
+  \end{figure}
+}
+
+\TitlePageHeader{UCS503P - Software Engineering Project}
+\ProjectTitle{Sortify: AI-Powered Waste Identification and Disposal Guidance}
+\ProjectSubTitle{Final Project Report}
+\author{%
+  \texttt{1024160015} Daksh Aggarwal, CSED \\
+  \texttt{1024160002} Mankirat Singh, CSED \\
+  \texttt{1024160028} Saket Gatyan, CSED}
+\TitlePageSubText{BE, Computer Science and Engineering Department}
+\AdvisorName{Dr. Jeelani Asif}
+\TitlePageFooterText{{\large Final Project Evaluation \quad | \quad Academic Year 2026--27\\[0.2cm]
+  \bfseries Computer Science and Engineering Department}\\[0.15cm]
+  Thapar Institute of Engineering and Technology, Patiala}
+
+\begin{document}
+\maketitle
+\pagenumbering{roman}
+\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
+Sortify is a cross-platform waste-identification and disposal-guidance application developed for the UCS503P Software Engineering Project. It addresses a practical limitation of generic waste classifiers: a predicted material label alone does not tell the user how to prepare, segregate, or safely dispose of an item. The final implementation connects an Expo/React Native client to a FastAPI image-inference service that serves a trained YOLOv11 checkpoint, maps detections to five disposal streams, and presents item-specific actions. A retrieval-augmented assistant uses a curated waste knowledge file and a configurable Qwen 2.5 1.5B Instruct generation pathway, with client-side fallback behavior. Optional location services look for specialist disposal facilities through OpenStreetMap Overpass, with a Google Maps search fallback. The client also provides a searchable waste guide, scan history, activity summaries, feedback, and an administrative demonstration interface. This report documents the progression from the prototype, software requirements, system design, deployment boundaries, testing artefacts, and limitations. It distinguishes verified implementation features from quantitative performance outcomes that would require a separately recorded evaluation.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage\pagenumbering{arabic}
+
+\chapter{Introduction}
+\section{Background and Motivation}
+Incorrect waste segregation may result from uncertainty about material composition, disposal streams, contamination, and nearby specialist collection options. A useful system must translate object recognition into disposal decisions: what the item is, whether it requires preparation, which waste stream is relevant, and whether a special facility is needed. Sortify is designed around this complete decision flow rather than a standalone model prediction.
+\section{Problem Statement}
+An individual often encounters composite packaging, contaminated recyclables, electrical accessories, household batteries, or expired medicine without knowing the appropriate route for disposal. General guidance can be hard to search at the point of use, and acceptance rules vary by locality. The project aims to reduce this friction through accessible image-based identification, understandable instructions, transparent uncertainty, and optional nearby disposal discovery.
+\section{Project Objectives}
+\begin{enumerate}[leftmargin=0.7cm]
+\item Deliver a responsive mobile and web application for capturing or uploading a waste-item image.
+\item Connect captured images to a trained detection service and display class, confidence, and detected object bounds.
+\item Map detected items into actionable guidance for recyclable, organic, general, e-waste, and hazardous streams.
+\item Offer a searchable guide and a retrieval-grounded assistant for special cases and follow-up questions.
+\item Support optional locality-aware searches for specialist disposal facilities with clear caveats.
+\item Retain user scan history, activity summaries, correction feedback, and catalog management in the demonstrator.
+\item Describe, test, and document the system using software engineering artefacts and a staged project plan.
+\end{enumerate}
+\section{Scope and Deliverables}
+The delivered repository includes the Expo/React Native application, a FastAPI server, a trained model file at \texttt{code/server/models/best.pt}, class-mapping data, a retrieval knowledge file, source tests, architecture diagrams, Gantt chart, and a separate test-case document. The local profile, scan history, and administration features are demonstration-oriented and are not equivalent to production-grade identity, access control, or cloud persistence. Nearby results and disposal rules must be checked independently by the user.
+
+\chapter{Requirements Analysis}
+\section{Functional Requirements}
+\begin{longtable}{p{0.13\textwidth}p{0.80\textwidth}}
+\caption{Principal functional requirements}\label{tab:fr}\\
+\toprule\textbf{ID}&\textbf{Requirement}\\\midrule\endfirsthead
+\toprule\textbf{ID}&\textbf{Requirement}\\\midrule\endhead
+FR-01&Capture or choose a photo, validate the input, and submit it to the detector service.\\
+FR-02&Parse model detections, map source class IDs to catalog entries, and show confidence and bounding boxes.\\
+FR-03&Display detailed disposal steps and relevant caution notes for recognized items.\\
+FR-04&Search and filter the waste guide by item or category.\\
+FR-05&Allow the user to save scan results, inspect history, and mark items as sorted.\\
+FR-06&Summarize activity and milestones based on locally saved records.\\
+FR-07&Provide a waste-guidance assistant using retrieved knowledge and defined fallback behavior.\\
+FR-08&With permission, look up nearby specialist disposal places and provide a map-search alternative.\\
+FR-09&Allow correction feedback and demonstrate catalog management and feedback review.\\
+FR-10&Provide readable errors and alternate manual workflows when inference or location APIs fail.\\
+\bottomrule
+\end{longtable}
+\section{Non-functional Requirements}
+The client should maintain responsive navigation across supported screen sizes; validate image inputs before transmission; avoid presenting uncertain predictions as confirmed facts; expose accessible interactive controls; minimise persistent collection of sensitive user data; and degrade gracefully if third-party APIs are unavailable. The inference and assistant services should have documented endpoints and reproducible local configuration. Network latency, service availability, and model accuracy depend on deployment and dataset conditions, and are not guaranteed merely by implementing the architecture.
+\section{Actors and Use Cases}
+The primary actor is an end user who scans items, reads disposal instructions, asks questions, saves records, and submits corrections. A demonstrator administrator edits catalog content and reviews feedback. External components include the inference/RAG service, device-location facilities, OpenStreetMap services, and an optional Google Maps destination search.
+\diagram[.46]{../docs/diagrams/use_case_diagram/use_case_diagram.png}{0.78}{Use-case diagram identifying system actors and supported interactions.}{fig:usecase}
+
+\chapter{System Architecture and Design}
+\section{Architectural Overview}
+Sortify uses a client--service separation. Its TypeScript Expo/React Native frontend handles capture, screen navigation, item presentation, interaction state, and local persistence. A Python FastAPI service exposes model inference and assistant endpoints. YOLO predictions are translated into the application's class/category contract; the disposal catalog remains independent of the detector. Optional external location services are accessed only for the location-assisted flow.
+\section{Data Flow Diagrams}
+The level-0 context diagram identifies external actors and the system boundary. The level-1 diagram decomposes major application processes. The level-2 diagrams detail inference, chat, location search, user information, and administrative workflows.
+\diagram[.16]{../docs/diagrams/data_flow_diagram/level0.png}{0.86}{Level-0 context data-flow diagram.}{fig:dfd0}
+\diagram[.36]{../docs/diagrams/data_flow_diagram/level1.png}{0.84}{Level-1 functional data-flow diagram.}{fig:dfd1}
+\diagram[.32]{../docs/diagrams/data_flow_diagram/level2_model.png}{0.82}{Level-2 model inference data-flow diagram.}{fig:dfdmodel}
+\diagram[.31]{../docs/diagrams/data_flow_diagram/level2_chatbot.png}{0.82}{Level-2 assistant/RAG data-flow diagram.}{fig:dfdchat}
+\diagram[.34]{../docs/diagrams/data_flow_diagram/level2_map.png}{0.82}{Level-2 location and nearby-disposal data-flow diagram.}{fig:dfdmap}
+\diagram[.22]{../docs/diagrams/data_flow_diagram/level2_userdata.png}{0.82}{Level-2 user data, history, and feedback diagram.}{fig:dfduser}
+\diagram[.22]{../docs/diagrams/data_flow_diagram/level2_admin.png}{0.82}{Level-2 administrative management data-flow diagram.}{fig:dfdadmin}
+\FloatBarrier
+\section{Structural and Behavioral Models}
+The activity diagram describes the scanning/decision process; the class and entity--relationship diagrams capture conceptual relationships; and the sequence diagram illustrates component interactions. These are design artefacts and should not be taken as proof that every diagrammed persistent entity is backed by a production database.
+\diagram[.55]{../docs/diagrams/activity_diagram/activity.png}{0.78}{Activity diagram for the waste-identification and guidance workflow.}{fig:activity}
+\diagram[.36]{../docs/diagrams/class_diaagram/ClassDiagram.png}{0.83}{Class diagram for the Sortify system.}{fig:class}
+\diagram[.36]{../docs/diagrams/er_diagram/er.png}{0.80}{Entity--relationship design diagram.}{fig:er}
+% Sequence diagram: print-contrast image, full-height portrait layout.
+% The original dark-mode file is retained in ../docs/ for reference.
+\clearpage
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.98\textwidth,height=0.84\textheight,keepaspectratio]{../docs/diagrams/sequence_diagram/Sequence-print.png}
+  \caption{Sequence diagram showing principal system interactions.}
+  \label{fig:sequence}
+\end{figure}
+\clearpage
+\FloatBarrier
+\section{Collaboration Diagrams}
+The following collaboration diagrams, added for the final stage, document the waste-disposal, assistant, administrative, and CI/CD interaction patterns.
+\diagram[.27]{../docs/diagrams/collaboration_diagram/waste_collab.jpg}{0.82}{Collaboration diagram: waste identification and disposal guidance.}{fig:collab-waste}
+\diagram[.27]{../docs/diagrams/collaboration_diagram/rag_collab.jpg}{0.82}{Collaboration diagram: retrieval-augmented assistant.}{fig:collab-rag}
+\diagram[.27]{../docs/diagrams/collaboration_diagram/admin_collab.jpg}{0.82}{Collaboration diagram: administrative management.}{fig:collab-admin}
+\diagram[.27]{../docs/diagrams/collaboration_diagram/cicd_collab.jpg}{0.82}{Collaboration diagram: continuous integration and deployment workflow.}{fig:collab-cicd}
+\FloatBarrier
+\section{Deployment Design}
+The deployment diagram captures the frontend, API, model, data, and external-service relationships. In practice, the FastAPI server can run locally or be deployed on a suitable host, while the client must be configured with a reachable API URL. Physical devices cannot access a developer computer through \texttt{localhost}; they require a LAN or deployed address. A deployment design is distinct from verified service uptime.
+\diagram[.49]{../docs/diagrams/deployment_diagram/deloyment.jpg}{0.84}{Deployment diagram for Sortify client and supporting services.}{fig:deployment}
+
+\FloatBarrier
+\chapter{Implementation and Integration}
+\section{Frontend and Navigation}
+The client uses Expo SDK 57, React Native, TypeScript, and Expo Router, with navigation adapted for mobile and desktop/web layouts. Core routes provide Home, Guide, Scan, Activity, History, Assistant, Learn, Profile, Result, and Admin views. The interface was refined from the prototype using responsive layouts, cleaner navigation, accessible controls, and subtle interface transitions.
+\section{Image Acquisition and Recognition}
+The scan flow supports camera capture, library selection, and deterministic demo samples. In live-photo mode, the client validates the image, sends it to the FastAPI \texttt{POST /v1/detections} endpoint, interprets the response, and renders a normalized bounding-box overlay on the original image. The server loads a YOLOv11-compatible trained \texttt{best.pt} checkpoint. It exposes model health/selection endpoints and can recognize supported model profiles, including a streamlined eight-class configuration and a ten-class mapping, instead of assuming all arbitrary model labels are compatible.
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{p{0.27\textwidth}X}\toprule
+\textbf{Component}&\textbf{Implementation}\\\midrule
+Image handling&Expo image picker; size/dimension validation and upload workflow.\\
+Detection service&FastAPI and Ultralytics YOLO; \texttt{/health}, \texttt{/v1/models}, \texttt{/v1/detections}.\\
+Model artefact&\texttt{code/server/models/best.pt} (trained Sortify checkpoint).\\
+Output mapping&Model class, mapped item, category, confidence, and normalized bounding box.\\
+Default server thresholds&Confidence 0.25 and non-maximum suppression IoU 0.45, configurable as documented.\\
+Uncertain outcomes&Confidence-aware result confirmation, ranked alternatives, and manual guide fallback.\\
+\bottomrule\end{tabularx}
+\caption{Image-recognition integration summary.}\label{tab:recognition}
+\end{table}
+\section{Disposal Guidance and Catalog}
+A curated, searchable catalog contains 41 waste entries with materials, categories, stepwise disposal instructions, keywords, and caution notes. The presentation groups individual entries into five user-facing waste streams: recyclable, organic, general waste, e-waste, and hazardous. The detector's finer class labels are mapped to this catalog rather than exposed without practical guidance. Users can search manually if an object is not detected reliably.
+\section{Retrieval-Augmented Assistant}
+A Python RAG engine is implemented in \texttt{code/server/app/rag.py} with knowledge from \texttt{code/server/rag.txt}. The backend exposes \texttt{POST /v1/assistant/chat} and \texttt{GET /v1/assistant/rag-info}. The configuration identifies Qwen/Qwen2.5-1.5B-Instruct as its default generation model; calls to external model providers depend on the corresponding API configuration. Retrieved material and response traces support a grounded, inspectable assistant flow. Client-side catalog-based responses provide a fallback if the live assistant is unavailable. A configured model path or RAG code does not independently prove model-host availability or factual correctness of every generated answer.
+\section{Nearby Disposal Guidance}
+Users can opt in to foreground location lookup in Profile settings. Specialist item categories may trigger an Overpass-based OpenStreetMap search for relevant nearby facilities; the implementation includes alternate public Overpass endpoints. A Google Maps search option is offered when nearby results cannot be retrieved or verified. A returned map point is a lead, not a guarantee that a venue currently accepts the item. Acceptance rules, operating hours, and suitability should be confirmed independently. Location is requested for the feature rather than presumed to be continuously monitored.
+\section{Activity, History, Feedback and Administration}
+The application stores local history, activity milestones, conversation records, profile information, catalog edits, and feedback using AsyncStorage. A saved scan can be revisited or marked sorted; activity views summarize records by period and category. Users can report a suspected incorrect classification. The administrative demo allows catalog editing and feedback review, but it intentionally does not implement server-enforced administrator authorization. The local profile is not a verified authenticated identity, and its data should not be described as a cloud-backed account.
+\section{Prototype-to-Final Evolution}
+\begin{table}[htbp]\centering\footnotesize
+\begin{tabularx}{\textwidth}{p{0.22\textwidth}XX}\toprule
+\textbf{Subsystem}&\textbf{Prototype stage}&\textbf{Final repository implementation}\\\midrule
+Recognition&Deterministic demonstration selections and simulated prediction values.&Live FastAPI detection integration with a trained YOLO checkpoint and class mapping; samples retained.\\
+Assistant&Catalog keyword/scripted conversation.&RAG service/knowledge base and configurable Qwen generation; fallback retained.\\
+Nearby guidance&Generic locality text.&Opt-in device location, Overpass search, and Google Maps fallback.\\
+Design&Functional routed UI and local data.&More responsive and polished cross-platform layouts and refinements.\\
+Verification&Functional demonstration and limitations documented.&Automated source tests, test-case document, added system diagrams and deployment documentation.\\
+Persistence/security&Device-local demo state and open admin screen.&Still locally stored demo state and open admin; not promoted to production authentication.\\
+\bottomrule\end{tabularx}
+\caption{Major changes between prototype and final-stage artefacts.}\label{tab:progress}
+\end{table}
+
+\chapter{User Interface and Functional Walkthrough}
+\section{Final Interface and User Journey}
+The screenshots below depict the revised final-stage interface on a mobile viewport. They are grouped by function rather than distributed one screen per page. The layout uses a restrained visual hierarchy, consistent controls and clear access to camera scanning, searchable material guidance, progress tracking and the assistant.
+
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/overview-latest.jpg}
+\caption{Home and progress}\label{fig:ui-home}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/scan-latest.jpg}
+\caption{Capture or upload}\label{fig:ui-scan}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/result-detection.jpg}
+\caption{Detection with bounding box}\label{fig:ui-detection}
+\end{subfigure}
+\vspace{7pt}
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/disposal-steps.jpg}
+\caption{Preparation and safety guidance}\label{fig:ui-guidance}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/waste-guide.png}
+\caption{Searchable waste catalog}\label{fig:ui-guide}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/assistant-context.jpg}
+\caption{Contextual assistant prompts}\label{fig:ui-assistant-context}
+\end{subfigure}
+\caption{Final mobile interface: the primary waste-identification and disposal workflow.}\label{fig:ui-grid-main}
+\end{figure}
+\FloatBarrier
+
+\section{Assistant, Learning and Catalog Administration}
+The assistant can open with the selected item as context, suggests relevant questions, and presents retrieval-grounded instructions. The education section complements specific disposal guidance with short introductory reading material. Catalog management and feedback review are available in the demonstration administration screen; this interface is not protected by production authentication.
+\begin{figure}[!htbp]\centering
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/assistant-response.jpg}
+\caption{Assistant reply}\label{fig:ui-assistant-reply}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/learn.png}
+\caption{Learning material}\label{fig:ui-learn}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.307\textwidth}\centering
+\includegraphics[width=\linewidth,height=0.305\textheight,keepaspectratio]{sortify-final-app-screenshots/admin.png}
+\caption{Admin catalog demo}\label{fig:ui-admin}
+\end{subfigure}
+\caption{Supporting final-stage application screens.}\label{fig:ui-grid-secondary}
+\end{figure}
+\FloatBarrier
+
+\chapter{Verification, Testing and Results}
+\section{Testing Strategy}
+The repository contains automated checks for recognition class mappings, detection thresholds, nearby-disposal logic, assistant behavior, text/block parsing, RAG knowledge behavior, and server-side normalization. The final functional test-case sheet (executed 28 November 2026) records eight system scenarios and their actual outcomes. All eight are marked Pass; the result is a documented functional check, not a statistical estimate of model accuracy. Testing covers interface logic and integration contracts; model-quality evaluation requires separately documented held-out data and execution conditions.
+\section{Executed Functional Test Cases}
+The signed-off functional sheet records eight tested workflows under Sortify v1.0.0 (Expo SDK 58), using the live application and locally available backend where required. The report reproduces the full original sheet in Appendix A. Table~\ref{tab:executed} is an accessible summary rather than a replacement for the detailed test data.
+\begin{table}[!htbp]\centering\small
+\begin{tabularx}{\textwidth}{p{0.26\textwidth}Xc}\toprule
+\textbf{Case ID}&\textbf{Verified scenario}&\textbf{Status}\\\midrule
+SORT-SCAN-001&Live photo detection and disposal result&Pass\\
+SORT-SCAN-002&Model selection, thresholds and fallbacks&Pass\\
+SORT-RESULT-001&Multi-item disposal guidance and safety notices&Pass\\
+SORT-ASSIST-001&Live RAG responses, unknown-item fallback and chat reset&Pass\\
+SORT-EXPLORE-001&41-item guide search, filters, pagination and Learn&Pass\\
+SORT-HISTORY-001&Sorted-item history, progress and persistence&Pass\\
+SORT-FEEDBACK-001&Correction submission and admin review&Pass\\
+SORT-ADMIN-001&Catalog edits, analytics and profile controls&Pass\\\bottomrule
+\end{tabularx}
+\caption{Eight executed functional scenarios from the 28 November 2026 test sheet.}\label{tab:executed}
+\end{table}
+\section{Automated Test Inventory}
+\begin{longtable}{p{0.38\textwidth}p{0.53\textwidth}}
+\caption{Tests available in the source repository}\label{tab:tests}\\
+\toprule\textbf{Test file}&\textbf{Primary verification focus}\\\midrule\endfirsthead
+\toprule\textbf{Test file}&\textbf{Primary verification focus}\\\midrule\endhead
+\texttt{test\_class\_mapping.cjs}&Detector class definitions and mapping of recognition outputs to catalog categories/items.\\
+\texttt{test\_detection\_threshold.cjs}&Filtering at different confidence thresholds and fallback behavior.\\
+\texttt{nearby-disposal.cjs}&Nearby-disposal item mapping and location-service behavior.\\
+\texttt{test\_assistant\_service.cjs}&Client assistant service, response handling, and associated formatting/behavior checks.\\
+\texttt{test\_block\_parser.cjs}&Assistant text/block parsing and formatting logic.\\
+\texttt{test\_server\_mapping.py}&Server model profile mappings and normalized detection response contracts.\\
+\texttt{test\_rag.py}&Knowledge file structure and a set of waste-disposal question/answer assertions.\\
+\bottomrule
+\end{longtable}
+\section{Reproducible Test Procedure}
+After installing the documented Python and Node dependencies, execute the backend tests from the repository root and the frontend scripts from the \texttt{code/} directory. The relevant commands are:
+\begin{quote}\ttfamily\small
+pytest\\
+node code/tests/test\_class\_mapping.cjs\\
+node code/tests/test\_assistant\_service.cjs\\
+node code/tests/test\_block\_parser.cjs\\
+node code/tests/test\_detection\_threshold.cjs\\
+node code/tests/nearby-disposal.cjs
+\end{quote}
+Static client checks are available through \texttt{npm run typecheck}, \texttt{npm run lint}, and \texttt{npm run build:web} within \texttt{code/}. Two standalone Python test scripts contain machine-specific Windows paths and may need path adaptation in another environment. The presence of test assertions in the repository is not the same as an independently captured all-tests-passing run.
+\section{Functional Evaluation Summary}
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{p{0.30\textwidth}X}\toprule
+\textbf{Area}&\textbf{Evidence and qualification}\\\midrule
+Photo recognition&Implemented client-to-FastAPI request flow, bundled trained checkpoint, class mapping and bounding-box presentation; full deployed end-to-end availability is environment-dependent.\\
+Disposal knowledge&Searchable catalog, five streams, preparation steps and hazard notes present in source.\\
+Assistant&Backend RAG and assistant endpoints are implemented; actual Qwen generation depends on service configuration.\\
+Nearby facilities&Opt-in lookup and map fallback present; returned places require user verification.\\
+Usage tracking&Local history, feedback, activity and progress summaries supported.\\
+Quality and performance&All eight functional test cases on the supplied execution sheet are marked Pass. This does not establish held-out precision/recall, F1, a confusion matrix, latency distribution, or a user-study score.\\
+\bottomrule\end{tabularx}
+\caption{Final-stage evidence without unsupported benchmark claims.}\label{tab:results}
+\end{table}
+\section{Evaluation Limitations}
+A trained detector and mapped output do not demonstrate that all waste types are detected reliably. Performance can vary with lighting, occlusion, background clutter, composite items, and data distribution. The classification decision and legal local disposal rules remain distinct problems. A measured model evaluation should use a specified held-out test set and report per-class precision, recall, F1, confusion matrix, and inference latency under stated hardware and deployment conditions. Similarly, chatbot responses require factual verification and facility results require manual confirmation.
+
+\chapter{Project Planning and Development Process}
+\section{Incremental Implementation}
+The project progressed from proposal and diagrams to an Expo application scaffold, a functional frontend, a trained detection pipeline exposed through FastAPI, location-assisted disposal lookup, UI refinements, automated testing and final documentation. This sequence reflects the team's weekly engineering work and the evolution of the implementation beyond its original frontend-only prototype.
+\section{Gantt Chart}
+The updated Gantt chart tracks 16 weeks (17 August--30 November 2026) across five phases: requirements and design; dataset and YOLO training; mobile client and FastAPI integration; RAG, location and UI refinement; and verification and presentation. Assigned team members, task dates and progress appear in the original chart on the next landscape page.
+\clearpage
+\IfFileExists{../docs/sortify_gantt_chart.pdf}{%
+  \includepdf[pages=1,fitpaper=true,pagecommand={\thispagestyle{empty}}]{../docs/sortify_gantt_chart.pdf}
+}{\noindent\emph{The updated planning chart is expected at ../docs/sortify\_gantt\_chart.pdf.}}
+\clearpage
+
+\chapter{Limitations and Future Enhancements}
+\section{Current Limitations}
+\begin{itemize}[leftmargin=0.7cm]
+\item Local AsyncStorage is not a multi-device, authenticated database, and the admin preview is not protected by server-side roles.
+\item Deployment availability, inference speed, and the actual operating configuration of a Qwen service are not guaranteed by repository code alone.
+\item Waste acceptance and collection practices differ between local authorities; map search results are not verified acceptance sites.
+\item The detector has a constrained trained class taxonomy. Unfamiliar, mixed, damaged, or contaminated items may require manual judgment.
+\item Quantitative accuracy and comparative benchmarking cannot be claimed without recorded reproducible evaluation data.
+\end{itemize}
+\section{Potential Enhancements}
+A later production release could add authenticated accounts and server-enforced roles, a maintained municipal disposal knowledge base, verified facility metadata, broader visual training data and proper held-out evaluation, server-side feedback triage, privacy and retention controls, monitored cloud deployment, and additional integration tests covering the deployed inference and assistant services.
+
+\chapter{Conclusion}
+Sortify extends its initial prototype into a connected waste-identification and disposal-guidance system. The Expo client, trained YOLO checkpoint, FastAPI service, retrieval-grounded assistant, optional nearby-facility search, and local activity and feedback tools demonstrate the complete user workflow. Clear preparation instructions and manual fallbacks remain central when predictions are uncertain or services are unavailable. The diagrams, executed functional tests, and project Gantt chart document the engineering process. Authenticated access, verified local facilities, and independently measured model quality remain important future work.
+
+\begingroup\small
+\begin{thebibliography}{9}
+\bibitem{repo} Sortify project repository, \url{https://github.com/Daksh-Aggarwal/ucs503p-202627-sortify}, accessed November 2026.
+\bibitem{expo} Expo documentation, \url{https://docs.expo.dev/}.
+\bibitem{fastapi} FastAPI documentation, \url{https://fastapi.tiangolo.com/}.
+\bibitem{ultralytics} Ultralytics YOLO documentation, \url{https://docs.ultralytics.com/}.
+\bibitem{osm} OpenStreetMap and Overpass API, \url{https://wiki.openstreetmap.org/wiki/Overpass_API}.
+\bibitem{qwen} Qwen2.5-1.5B-Instruct model documentation, \url{https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct}.
+\end{thebibliography}
+\endgroup
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Appendix: Detailed Test Cases}
+\IfFileExists{../docs/sortify_test_cases.pdf}{%
+  \includepdf[pages=1,fitpaper=true,pagecommand={\thispagestyle{empty}}]{../docs/sortify_test_cases.pdf}
+}{\noindent\emph{Expected ../docs/sortify\_test\_cases.pdf.}}
+
+\end{document}
